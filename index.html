@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.3.4/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.26.0.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f7fa; }
+        #app { min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 24px 40px; color: white; box-shadow: 0 4px 12px rgba(0,0,0,0.08); display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.5px; }
+        .header h1 i { margin-right: 12px; }
+        .header-date { opacity: 0.9; font-size: 14px; }
+        .content { padding: 32px 40px; max-width: 1600px; margin: 0 auto; }
+        .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-bottom: 32px; }
+        .stat-card { background: white; border-radius: 12px; padding: 28px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all 0.3s; border: 1px solid #f0f0f0; position: relative; overflow: hidden; }
+        .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--card-color); }
+        .stat-card:hover { transform: translateY(-4px); box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+        .stat-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+        .stat-icon { font-size: 28px; width: 56px; height: 56px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--card-bg); color: var(--card-color); }
+        .stat-change { font-size: 13px; padding: 4px 10px; border-radius: 6px; font-weight: 500; }
+        .stat-change.up { background: #f0fdf4; color: #16a34a; }
+        .stat-change.down { background: #fef2f2; color: #dc2626; }
+        .stat-value { font-size: 36px; font-weight: 700; margin: 12px 0 4px 0; color: #1a1a1a; letter-spacing: -1px; }
+        .stat-label { color: #6b7280; font-size: 14px; font-weight: 500; }
+        .charts-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-bottom: 24px; }
+        .chart-card { background: white; border-radius: 12px; padding: 28px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid #f0f0f0; }
+        .chart-card.full { grid-column: 1 / -1; }
+        .chart-title { font-size: 18px; font-weight: 600; margin-bottom: 20px; color: #1a1a1a; display: flex; align-items: center; gap: 10px; }
+        .chart-title i { color: #667eea; }
+        .price-up { color: #16a34a; }
+        .price-down { color: #dc2626; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        @media (max-width: 1200px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 768px) { .stats-row, .charts-row { grid-template-columns: 1fr; } .content { padding: 20px; } }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="header">
+            <h1><i class="fas fa-chart-line"></i>Analytics Dashboard</h1>
+            <div class="header-date">{{ currentDate }}</div>
+        </div>
+        <div class="content">
+            <div class="stats-row">
+                <div class="stat-card" style="--card-color: #667eea; --card-bg: #eef2ff;">
+                    <div class="stat-header">
+                        <div class="stat-icon"><i class="fas fa-users"></i></div>
+                        <div class="stat-change up"><i class="fas fa-arrow-up"></i> 12.5%</div>
+                    </div>
+                    <div class="stat-value">{{ stats.users }}</div>
+                    <div class="stat-label">Total Users</div>
+                </div>
+                <div class="stat-card" style="--card-color: #f093fb; --card-bg: #fdf4ff;">
+                    <div class="stat-header">
+                        <div class="stat-icon"><i class="fas fa-shopping-cart"></i></div>
+                        <div class="stat-change up"><i class="fas fa-arrow-up"></i> 8.3%</div>
+                    </div>
+                    <div class="stat-value">{{ stats.sales }}</div>
+                    <div class="stat-label">Total Orders</div>
+                </div>
+                <div class="stat-card" style="--card-color: #4facfe; --card-bg: #eff6ff;">
+                    <div class="stat-header">
+                        <div class="stat-icon"><i class="fas fa-dollar-sign"></i></div>
+                        <div class="stat-change up"><i class="fas fa-arrow-up"></i> 23.1%</div>
+                    </div>
+                    <div class="stat-value">${{ stats.revenue }}</div>
+                    <div class="stat-label">Total Revenue</div>
+                </div>
+                <div class="stat-card" style="--card-color: #43e97b; --card-bg: #f0fdf4;">
+                    <div class="stat-header">
+                        <div class="stat-icon"><i class="fas fa-chart-line"></i></div>
+                        <div class="stat-change down"><i class="fas fa-arrow-down"></i> 2.4%</div>
+                    </div>
+                    <div class="stat-value">{{ stats.conversion }}%</div>
+                    <div class="stat-label">Conversion Rate</div>
+                </div>
+            </div>
+
+            <div class="charts-row">
+                <div class="chart-card">
+                    <div class="chart-title">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <i class="fas fa-chart-candlestick"></i>
+                            <select v-model="selectedStock" @change="switchStock" style="padding: 6px 12px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; background: white;">
+                                <option value="AAPL">AAPL</option>
+                                <option value="TSLA">TSLA</option>
+                            </select>
+                            <span style="font-size: 24px; font-weight: 700; color: #1a1a1a;">${{ stockPrice }}</span>
+                            <span :class="priceChange >= 0 ? 'price-up' : 'price-down'" style="font-size: 14px; font-weight: 600;">
+                                <i :class="priceChange >= 0 ? 'fas fa-caret-up' : 'fas fa-caret-down'"></i>
+                                {{ priceChange >= 0 ? '+' : '' }}{{ priceChange.toFixed(2) }} ({{ priceChangePercent.toFixed(2) }}%)
+                            </span>
+                        </div>
+                        <span style="margin-left: auto; font-size: 14px; color: #16a34a;">
+                            <i class="fas fa-circle" style="font-size: 8px; animation: pulse 1.5s infinite;"></i> Live
+                        </span>
+                    </div>
+                    <div id="realtimeChart"></div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-title"><i class="fas fa-pie-chart"></i> Sales by Category</div>
+                    <div id="pieChart"></div>
+                </div>
+            </div>
+
+            <div class="chart-card full">
+                <div class="chart-title"><i class="fas fa-bar-chart"></i> Product Performance</div>
+                <div id="barChart"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+        
+        createApp({
+            data() {
+                return {
+                    currentDate: new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
+                    stats: {
+                        users: '24,583',
+                        sales: '15,847',
+                        revenue: '342,890',
+                        conversion: '3.42'
+                    },
+                    selectedStock: 'AAPL',
+                    stockData: {
+                        AAPL: {
+                            basePrice: 178.50,
+                            candleData: { x: [], open: [], high: [], low: [], close: [], maxCandles: 50 }
+                        },
+                        TSLA: {
+                            basePrice: 242.80,
+                            candleData: { x: [], open: [], high: [], low: [], close: [], maxCandles: 50 }
+                        }
+                    },
+                    stockPrice: 178.50,
+                    openPrice: 178.50,
+                    priceChange: 0,
+                    priceChangePercent: 0,
+                    updateInterval: null
+                };
+            },
+            mounted() {
+                this.initRealtimeChart();
+                this.renderCharts();
+                this.startRealtimeUpdates();
+            },
+            methods: {
+                initRealtimeChart() {
+                    // Initialize both stocks
+                    Object.keys(this.stockData).forEach(symbol => {
+                        const now = new Date();
+                        let currentPrice = this.stockData[symbol].basePrice;
+                        const candleData = this.stockData[symbol].candleData;
+                        
+                        for (let i = 49; i >= 0; i--) {
+                            const time = new Date(now - i * 2000);
+                            const open = currentPrice;
+                            const change = (Math.random() - 0.5) * 3;
+                            const close = open + change;
+                            const high = Math.max(open, close) + Math.random() * 1.5;
+                            const low = Math.min(open, close) - Math.random() * 1.5;
+                            
+                            candleData.x.push(time);
+                            candleData.open.push(open);
+                            candleData.high.push(high);
+                            candleData.low.push(low);
+                            candleData.close.push(close);
+                            
+                            currentPrice = close;
+                        }
+                    });
+                    
+                    this.renderStockChart();
+                },
+                
+                renderStockChart() {
+                    const candleData = this.stockData[this.selectedStock].candleData;
+                    const currentPrice = candleData.close[candleData.close.length - 1];
+                    
+                    this.stockPrice = currentPrice.toFixed(2);
+                    this.openPrice = this.stockData[this.selectedStock].basePrice;
+                    this.priceChange = currentPrice - this.openPrice;
+                    this.priceChangePercent = (this.priceChange / this.openPrice) * 100;
+                    
+                    const trace = {
+                        x: candleData.x,
+                        open: candleData.open,
+                        high: candleData.high,
+                        low: candleData.low,
+                        close: candleData.close,
+                        type: 'candlestick',
+                        increasing: { line: { color: '#16a34a' }, fillcolor: '#16a34a' },
+                        decreasing: { line: { color: '#dc2626' }, fillcolor: '#dc2626' },
+                        xaxis: 'x',
+                        yaxis: 'y'
+                    };
+                    
+                    Plotly.newPlot('realtimeChart', [trace], {
+                        margin: { t: 10, r: 20, b: 40, l: 60 },
+                        paper_bgcolor: 'white',
+                        plot_bgcolor: '#fafafa',
+                        font: { family: 'Inter, sans-serif', size: 11, color: '#6b7280' },
+                        xaxis: { 
+                            type: 'date',
+                            tickformat: '%H:%M:%S',
+                            gridcolor: '#e5e7eb',
+                            showgrid: true,
+                            rangeslider: { visible: false }
+                        },
+                        yaxis: { 
+                            gridcolor: '#e5e7eb',
+                            showgrid: true,
+                            tickprefix: '$',
+                            side: 'right'
+                        }
+                    }, { responsive: true, displayModeBar: false });
+                },
+                
+                switchStock() {
+                    this.renderStockChart();
+                },
+                
+                startRealtimeUpdates() {
+                    this.updateInterval = setInterval(() => {
+                        // Update all stocks
+                        Object.keys(this.stockData).forEach(symbol => {
+                            const now = new Date();
+                            const candleData = this.stockData[symbol].candleData;
+                            const lastClose = candleData.close[candleData.close.length - 1];
+                            const open = lastClose;
+                            const change = (Math.random() - 0.5) * 2;
+                            const close = open + change;
+                            const high = Math.max(open, close) + Math.random() * 1;
+                            const low = Math.min(open, close) - Math.random() * 1;
+                            
+                            candleData.x.push(now);
+                            candleData.open.push(open);
+                            candleData.high.push(high);
+                            candleData.low.push(low);
+                            candleData.close.push(close);
+                            
+                            if (candleData.x.length > candleData.maxCandles) {
+                                candleData.x.shift();
+                                candleData.open.shift();
+                                candleData.high.shift();
+                                candleData.low.shift();
+                                candleData.close.shift();
+                            }
+                        });
+                        
+                        // Update display for selected stock
+                        const candleData = this.stockData[this.selectedStock].candleData;
+                        const currentPrice = candleData.close[candleData.close.length - 1];
+                        
+                        this.stockPrice = currentPrice.toFixed(2);
+                        this.priceChange = currentPrice - this.openPrice;
+                        this.priceChangePercent = (this.priceChange / this.openPrice) * 100;
+                        
+                        Plotly.update('realtimeChart', {
+                            x: [candleData.x],
+                            open: [candleData.open],
+                            high: [candleData.high],
+                            low: [candleData.low],
+                            close: [candleData.close]
+                        });
+                    }, 2000);
+                },
+                
+                renderCharts() {
+                    // Pie Chart - Sales by Category
+                    const pieData = [{
+                        values: [42500, 31200, 28900, 18400, 12800],
+                        labels: ['Electronics', 'Clothing', 'Home & Garden', 'Books & Media', 'Sports'],
+                        type: 'pie',
+                        marker: {
+                            colors: ['#667eea', '#f093fb', '#4facfe', '#43e97b', '#fa709a']
+                        },
+                        textinfo: 'label+percent',
+                        textfont: { size: 13, family: 'Inter, sans-serif' },
+                        hole: 0.4
+                    }];
+                    Plotly.newPlot('pieChart', pieData, {
+                        margin: { t: 10, r: 20, b: 20, l: 20 },
+                        paper_bgcolor: 'white',
+                        font: { family: 'Inter, sans-serif', size: 12 },
+                        showlegend: true,
+                        legend: { orientation: 'v', x: 1, y: 0.5 }
+                    }, { responsive: true, displayModeBar: false });
+
+                    // Bar Chart - Product Performance
+                    const barData = [{
+                        x: ['iPhone 15', 'Samsung S24', 'MacBook Pro', 'iPad Air', 'AirPods Pro', 'Dell XPS', 'Sony WH-1000XM5', 'Apple Watch'],
+                        y: [8750, 7240, 6890, 5420, 4980, 4560, 3890, 3240],
+                        type: 'bar',
+                        marker: {
+                            color: ['#667eea', '#764ba2', '#f093fb', '#4facfe', '#43e97b', '#fa709a', '#feca57', '#48dbfb'],
+                            line: { color: 'white', width: 1.5 }
+                        },
+                        text: ['$8,750', '$7,240', '$6,890', '$5,420', '$4,980', '$4,560', '$3,890', '$3,240'],
+                        textposition: 'outside',
+                        textfont: { size: 11, color: '#374151', family: 'Inter, sans-serif' }
+                    }];
+                    Plotly.newPlot('barChart', barData, {
+                        margin: { t: 30, r: 20, b: 80, l: 60 },
+                        paper_bgcolor: 'white',
+                        plot_bgcolor: '#fafafa',
+                        font: { family: 'Inter, sans-serif', size: 12, color: '#6b7280' },
+                        xaxis: { gridcolor: '#e5e7eb', showgrid: false, tickangle: -45 },
+                        yaxis: { gridcolor: '#e5e7eb', tickprefix: '$' }
+                    }, { responsive: true, displayModeBar: false });
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
